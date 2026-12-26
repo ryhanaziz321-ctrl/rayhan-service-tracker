@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Rayhan Service Tracker — Aplikasi pencatatan servis elektronik rumah tangga lokal dengan manajemen status, cetak nota thermal 58mm/80mm, dan backup JSON.">
+  <title>Rayhan Service Tracker — Servis Elektronik Rumah Tangga</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151921'/%3E%3Cpath d='M18.7 9.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.4-2.4a5 5 0 0 1-6.6 6.6l-6.1 6.1a1.8 1.8 0 0 1-2.5-2.5l6.1-6.1a5 5 0 0 1 6.6-6.6z' fill='none' stroke='%232dd4bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">Rayhan Service Tracker</h1>
+          <p class="brand-subtitle" id="header-business-subtitle">Rayhan Service Elektronik Rumah Tangga</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" id="btn-export-json" title="Backup data ke file JSON">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          <span>Export JSON</span>
+        </button>
+
+        <button type="button" class="btn btn-secondary" id="btn-import-json" title="Pulihkan data dari file JSON">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>Import JSON</span>
+        </button>
+        <input type="file" id="import-file-input" accept=".json,application/json" hidden>
+
+        <button type="button" class="btn btn-icon btn-secondary" id="btn-open-settings" title="Pengaturan Usaha" aria-label="Pengaturan Usaha">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+
+        <button type="button" class="btn btn-primary" id="btn-add-service">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span>Servis Baru</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <!-- Summary Statistics -->
+      <section class="stats-grid" aria-label="Ringkasan Statistik Servis">
+        <article class="stat-card" id="stat-card-active">
+          <div class="stat-header">
+            <span class="stat-label">Total Servis Aktif</span>
+            <span class="stat-icon stat-icon--active" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="7" width="20" height="14" rx="2" ry="2"/>
+                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value" id="stat-active-count">0</div>
+          <p class="stat-meta" id="stat-active-meta">Belum diambil oleh pelanggan</p>
+        </article>
+
+        <article class="stat-card" id="stat-card-waiting">
+          <div class="stat-header">
+            <span class="stat-label">Menunggu Sparepart</span>
+            <span class="stat-icon stat-icon--waiting" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value" id="stat-waiting-count">0</div>
+          <p class="stat-meta">Perlu tindak lanjut suku cadang</p>
+        </article>
+
+        <article class="stat-card" id="stat-card-completed">
+          <div class="stat-header">
+            <span class="stat-label">Selesai Bulan Ini</span>
+            <span class="stat-icon stat-icon--done" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+            </span>
+          </div>
+          <div class="stat-value" id="stat-completed-count">0</div>
+          <p class="stat-meta" id="stat-completed-meta">Periode bulan berjalan</p>
+        </article>
+      </section>
+
+      <!-- Sample data subtle notice -->
+      <div class="sample-banner" id="sample-banner" hidden>
+        <div class="sample-banner-text">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="16" x2="12" y2="12"/>
+            <line x1="12" y1="8" x2="12.01" y2="8"/>
+          </svg>
+          <span>Menampilkan contoh data servis awal agar tampilan mudah dicoba.</span>
+        </div>
+        <button type="button" class="btn-link" id="btn-clear-sample">Hapus contoh data</button>
+      </div>
+
+      <!-- Service Records Workspace -->
+      <section class="panel" aria-label="Daftar Servis">
+        <div class="toolbar">
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              type="search"
+              id="search-input"
+              placeholder="Cari nama pelanggan, jenis barang, merek, atau no. nota..."
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="filter-controls">
+            <div class="filter-pills" id="status-filter-pills" role="tablist" aria-label="Filter status servis">
+              <button type="button" class="filter-pill is-active" data-status="ALL" role="tab" aria-selected="true">
+                Semua <span class="pill-count" data-count-for="ALL">0</span>
+              </button>
+              <button type="button" class="filter-pill" data-status="Antre / Dicek" role="tab" aria-selected="false">
+                Antre / Dicek <span class="pill-count" data-count-for="Antre / Dicek">0</span>
+              </button>
+              <button type="button" class="filter-pill" data-status="Tunggu Sparepart" role="tab" aria-selected="false">
+                Tunggu Sparepart <span class="pill-count" data-count-for="Tunggu Sparepart">0</span>
+              </button>
+              <button type="button" class="filter-pill" data-status="Selesai" role="tab" aria-selected="false">
+                Selesai <span class="pill-count" data-count-for="Selesai">0</span>
+              </button>
+              <button type="button" class="filter-pill" data-status="Sudah Diambil" role="tab" aria-selected="false">
+                Sudah Diambil <span class="pill-count" data-count-for="Sudah Diambil">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desktop Table View -->
+        <div class="table-wrapper" id="table-wrapper">
+          <table class="service-table">
+            <thead>
+              <tr>
+                <th>No. Nota</th>
+                <th>Pelanggan</th>
+                <th>Perangkat</th>
+                <th>Kerusakan &amp; Catatan</th>
+                <th>Tgl Masuk</th>
+                <th class="text-right">Biaya</th>
+                <th>Status</th>
+                <th class="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="service-table-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Card View -->
+        <div class="mobile-cards" id="service-cards-container"></div>
+
+        <!-- Empty State -->
+        <div class="empty-state" id="empty-state" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="9" y1="15" x2="15" y2="15"/>
+            </svg>
+          </div>
+          <h2 class="empty-title" id="empty-title">Belum ada data servis</h2>
+          <p class="empty-desc" id="empty-desc">Tambahkan servis baru untuk mulai mencatat perbaikan pelanggan Anda.</p>
+          <button type="button" class="btn btn-primary" id="btn-empty-action">Tambah Servis Baru</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Data tersimpan otomatis di browser ini (localStorage). Lakukan <strong>Export JSON</strong> secara berkala untuk cadangan.</span>
+      <span id="footer-record-count">0 catatan</span>
+    </footer>
+  </div>
+
+  <!-- Modal: Add / Edit Service -->
+  <div class="modal-backdrop" id="service-modal" role="dialog" aria-modal="true" aria-labelledby="service-modal-title" hidden>
+    <div class="modal modal--lg">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="service-modal-title">Catat Servis Baru</h2>
+          <p class="modal-subtitle" id="service-modal-subtitle">Nomor nota otomatis akan dibuat saat disimpan</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="service-modal" aria-label="Tutup">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="service-form" novalidate>
+        <input type="hidden" id="field-id">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="field-customer-name">Nama Pelanggan <span class="req">*</span></label>
+              <input type="text" id="field-customer-name" placeholder="Contoh: Budi Santoso" required>
+            </div>
+
+            <div class="form-field">
+              <label for="field-whatsapp">Nomor WhatsApp <span class="req">*</span></label>
+              <input type="tel" id="field-whatsapp" placeholder="Contoh: 081234567890" required>
+            </div>
+
+            <div class="form-field">
+              <label for="field-device-type">Jenis Barang <span class="req">*</span></label>
+              <select id="field-device-type" required>
+                <option value="TV LED/CRT">TV LED/CRT</option>
+                <option value="Kipas Angin">Kipas Angin</option>
+                <option value="Amplifier/Audio">Amplifier/Audio</option>
+                <option value="Setrika">Setrika</option>
+                <option value="Mesin Cuci">Mesin Cuci</option>
+                <option value="Rice Cooker">Rice Cooker</option>
+                <option value="Blender">Blender</option>
+                <option value="Lainnya">Lainnya</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="field-brand-model">Merek / Model <span class="req">*</span></label>
+              <input type="text" id="field-brand-model" placeholder="Contoh: Samsung UA32T4003 / Miyako KAS-1618" required>
+            </div>
+
+            <div class="form-field form-field--full" id="field-custom-device-wrap" hidden>
+              <label for="field-custom-device">Nama Jenis Barang (Lainnya) <span class="req">*</span></label>
+              <input type="text" id="field-custom-device" placeholder="Contoh: Dispenser, Microwave, Pompa Air, Mixer">
+            </div>
+
+            <div class="form-field form-field--full">
+              <label for="field-issue">Gejala Kerusakan <span class="req">*</span></label>
+              <textarea id="field-issue" rows="2" placeholder="Contoh: Layar gelap tapi suara ada, lampu indikator berkedip 2x" required></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="field-estimated-cost">Estimasi Biaya (Rp)</label>
+              <input type="number" id="field-estimated-cost" min="0" step="1000" placeholder="0">
+            </div>
+
+            <div class="form-field">
+              <label for="field-final-cost">Biaya Akhir (Rp)</label>
+              <input type="number" id="field-final-cost" min="0" step="1000" placeholder="Isi jika sudah pasti">
+              <span class="field-hint">Terpisah dari estimasi; akan menjadi TOTAL di nota.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="field-date-in">Tanggal Masuk <span class="req">*</span></label>
+              <input type="date" id="field-date-in" required>
+            </div>
+
+            <div class="form-field">
+              <label for="field-status">Status Servis</label>
+              <select id="field-status">
+                <option value="Antre / Dicek">Antre / Dicek</option>
+                <option value="Tunggu Sparepart">Tunggu Sparepart</option>
+                <option value="Selesai">Selesai</option>
+                <option value="Sudah Diambil">Sudah Diambil</option>
+              </select>
+            </div>
+
+            <div class="form-field form-field--full">
+              <label for="field-tech-note">Catatan Teknisi <span class="opt">(opsional)</span></label>
+              <textarea id="field-tech-note" rows="2" placeholder="Contoh: Ganti 2 strip backlight LED & elco power supply 47uF/450V"></textarea>
+            </div>
+          </div>
+          <p class="form-error" id="service-form-error" role="alert" hidden></p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="service-modal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-service">Simpan Servis</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Receipt Print Preview (Thermal 58mm / 80mm) -->
+  <div class="modal-backdrop" id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title" hidden>
+    <div class="modal modal--receipt">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="receipt-modal-title">Pratinjau Nota Thermal</h2>
+          <p class="modal-subtitle">Pilih lebar kertas sesuai printer kasir Anda</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="receipt-modal" aria-label="Tutup">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="receipt-toolbar">
+        <span class="receipt-toolbar-label">Ukuran Kertas:</span>
+        <div class="segmented" role="group" aria-label="Pilih ukuran kertas thermal">
+          <button type="button" class="segmented-btn" data-paper-width="58mm">58 mm</button>
+          <button type="button" class="segmented-btn" data-paper-width="80mm">80 mm</button>
+        </div>
+      </div>
+
+      <div class="receipt-stage">
+        <div class="receipt-paper paper-58mm" id="receipt-printable" aria-label="Struk nota servis"></div>
+      </div>
+
+      <div class="modal-footer receipt-footer-actions">
+        <p class="print-tip">Tip print: atur Margin <strong>None</strong> &amp; nonaktifkan <strong>Headers and footers</strong>.</p>
+        <div class="footer-btn-group">
+          <button type="button" class="btn btn-secondary" data-close-modal="receipt-modal">Tutup</button>
+          <button type="button" class="btn btn-primary" id="btn-print-receipt">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"/>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect x="6" y="14" width="12" height="8"/>
+            </svg>
+            <span>Cetak / Simpan PDF</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Business Settings -->
+  <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title" hidden>
+    <div class="modal modal--md">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="settings-modal-title">Pengaturan Usaha</h2>
+          <p class="modal-subtitle">Informasi ini akan tampil otomatis pada nota thermal cetak</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="settings-modal" aria-label="Tutup">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="settings-form">
+        <div class="modal-body">
+          <div class="form-stack">
+            <div class="form-field">
+              <label for="setting-business-name">Nama Usaha <span class="req">*</span></label>
+              <input type="text" id="setting-business-name" required>
+            </div>
+
+            <div class="form-field">
+              <label for="setting-business-address">Alamat Bengkel</label>
+              <textarea id="setting-business-address" rows="2" placeholder="Contoh: Jl. Merdeka No. 12, RT 03/RW 02"></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="setting-business-phone">Nomor WA / Telepon Usaha</label>
+              <input type="tel" id="setting-business-phone" placeholder="Contoh: 0812-3456-7890">
+            </div>
+
+            <div class="form-field">
+              <label for="setting-receipt-footer">Catatan Kaki / Info Garansi Nota</label>
+              <textarea id="setting-receipt-footer" rows="2" placeholder="Contoh: Terima kasih. Simpan nota ini sebagai bukti pengambilan &amp; klaim garansi."></textarea>
+            </div>
+
+            <div class="form-field">
+              <label for="setting-paper-width">Ukuran Kertas Nota Default</label>
+              <select id="setting-paper-width">
+                <option value="58mm">Thermal 58 mm</option>
+                <option value="80mm">Thermal 80 mm</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="danger-zone">
+            <div class="danger-zone-header">
+              <strong>Kelola Data Lokal</strong>
+              <span>Aksi ini memengaruhi penyimpanan browser saat ini.</span>
+            </div>
+            <div class="danger-zone-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-clear-sample">Hapus Contoh Data</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="btn-settings-wipe-all">Kosongkan Semua Data</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="settings-modal">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete / Wipe -->
+  <div class="modal-backdrop" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" hidden>
+    <div class="modal modal--sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="confirm-modal-title">Konfirmasi</h2>
+        <button type="button" class="modal-close" data-close-modal="confirm-modal" aria-label="Tutup">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirm-modal-message">Apakah Anda yakin?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirm-modal">Batal</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-proceed">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Import JSON Mode -->
+  <div class="modal-backdrop" id="import-modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title" hidden>
+    <div class="modal modal--sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="import-modal-title">Impor Backup JSON</h2>
+        <button type="button" class="modal-close" data-close-modal="import-modal" aria-label="Tutup">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="import-modal-summary"></p>
+        <p class="import-note">Pilih cara mengimpor data ke browser ini:</p>
+      </div>
+      <div class="modal-footer import-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="import-modal">Batal</button>
+        <button type="button" class="btn btn-secondary" id="btn-import-merge">Gabungkan</button>
+        <button type="button" class="btn btn-primary" id="btn-import-replace">Ganti Semua</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Dynamic @page style for 58mm / 80mm thermal printing -->
+  <style id="print-page-style"></style>
+
+  <script src="app.js"></script>
+</body>
+</html>
