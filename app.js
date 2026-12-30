@@ -30,7 +30,8 @@
     address: '',
     phone: '',
     receiptFooter: 'Terima kasih telah mempercayakan servis kepada kami.\nSimpan nota ini sebagai bukti pengambilan barang.',
-    paperWidth: '58mm'
+    paperWidth: '58mm',
+    gasUrl: ''
   };
 
   /* =========================================================
@@ -45,7 +46,8 @@
     activeReceiptId: null,
     activePaperWidth: '58mm',
     pendingConfirmAction: null,
-    pendingImportPayload: null
+    pendingImportPayload: null,
+    isSyncing: false
   };
 
   /* =========================================================
@@ -53,6 +55,8 @@
      ========================================================= */
   const dom = {
     headerBusinessSubtitle: document.getElementById('header-business-subtitle'),
+    syncStatusBtn: document.getElementById('sync-status-btn'),
+    syncStatusText: document.getElementById('sync-status-text'),
     statActiveCount: document.getElementById('stat-active-count'),
     statActiveMeta: document.getElementById('stat-active-meta'),
     statWaitingCount: document.getElementById('stat-waiting-count'),
@@ -113,6 +117,9 @@
     settingBusinessPhone: document.getElementById('setting-business-phone'),
     settingReceiptFooter: document.getElementById('setting-receipt-footer'),
     settingPaperWidth: document.getElementById('setting-paper-width'),
+    settingGasUrl: document.getElementById('setting-gas-url'),
+    btnTestSync: document.getElementById('btn-test-sync'),
+    btnPushAllSheets: document.getElementById('btn-push-all-sheets'),
     btnSettingsClearSample: document.getElementById('btn-settings-clear-sample'),
     btnSettingsWipeAll: document.getElementById('btn-settings-wipe-all'),
 
@@ -367,7 +374,8 @@
             address: typeof parsed.address === 'string' ? parsed.address : '',
             phone: typeof parsed.phone === 'string' ? parsed.phone : '',
             receiptFooter: typeof parsed.receiptFooter === 'string' ? parsed.receiptFooter : DEFAULT_SETTINGS.receiptFooter,
-            paperWidth: parsed.paperWidth === '80mm' ? '80mm' : '58mm'
+            paperWidth: parsed.paperWidth === '80mm' ? '80mm' : '58mm',
+            gasUrl: typeof parsed.gasUrl === 'string' ? parsed.gasUrl.trim() : ''
           };
         }
       }
@@ -454,6 +462,120 @@
     } catch (err) {
       console.error('Gagal menyimpan pengaturan:', err);
       showToast('Gagal menyimpan pengaturan usaha.', 'error');
+    }
+  }
+
+  /* =========================================================
+     Google Sheets Sync Layer (via Apps Script Web App)
+     ========================================================= */
+  function isSheetsEnabled() {
+    const url = (state.settings.gasUrl || '').trim();
+    return /^https:\/\/script\.google(usercontent)?\.com\//i.test(url);
+  }
+
+  function setSyncStatus(mode, label) {
+    if (!dom.syncStatusBtn || !dom.syncStatusText) return;
+    dom.syncStatusBtn.classList.remove(
+      'sync-pill--local',
+      'sync-pill--syncing',
+      'sync-pill--synced',
+      'sync-pill--error'
+    );
+    dom.syncStatusBtn.classList.add(`sync-pill--${mode}`);
+    dom.syncStatusText.textContent = label;
+    state.isSyncing = mode === 'syncing';
+  }
+
+  function refreshIdleSyncBadge() {
+    if (isSheetsEnabled()) {
+      setSyncStatus('synced', 'Tersinkron');
+    } else {
+      setSyncStatus('local', 'Mode Lokal');
+    }
+  }
+
+  async function sheetsGetAll({ silent = false } = {}) {
+    if (!isSheetsEnabled()) {
+      setSyncStatus('local', 'Mode Lokal');
+      return false;
+    }
+
+    const url = state.settings.gasUrl.trim();
+    setSyncStatus('syncing', 'Menyinkronkan...');
+
+    try {
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(`${url}${sep}t=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      if (!data || data.ok === false) {
+        throw new Error((data && data.error) || 'Respons tidak valid dari Apps Script');
+      }
+
+      const records = Array.isArray(data.records)
+        ? data.records.map(normalizeRecord).filter(Boolean)
+        : [];
+      const maxSeq = records.reduce((max, r) => Math.max(max, extractSeqFromCode(r.notaCode)), 0);
+
+      state.records = records;
+      state.nextSeq = Math.max(Number(data.nextSeq) || 1, maxSeq + 1);
+      saveData();
+      renderRecords();
+      setSyncStatus('synced', 'Tersinkron');
+
+      if (!silent) {
+        showToast(`Data berhasil ditarik dari Google Sheets (${records.length} catatan).`, 'success');
+      }
+      return true;
+    } catch (err) {
+      console.error('Google Sheets GET error:', err);
+      setSyncStatus('error', 'Gagal Sinkron');
+      if (!silent) {
+        showToast('Gagal mengambil data dari Google Sheets. Periksa URL Web App & izin deploy.', 'error');
+      }
+      return false;
+    }
+  }
+
+  async function sheetsPost(payload, { silent = false } = {}) {
+    if (!isSheetsEnabled()) return false;
+
+    const url = state.settings.gasUrl.trim();
+    setSyncStatus('syncing', 'Menyinkronkan...');
+
+    try {
+      // Gunakan text/plain agar browser tidak mengirim preflight OPTIONS ke Apps Script
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      if (!data || data.ok === false) {
+        throw new Error((data && data.error) || 'Gagal menyimpan ke Google Sheets');
+      }
+
+      setSyncStatus('synced', 'Tersinkron');
+      return true;
+    } catch (err) {
+      console.error('Google Sheets POST error:', err);
+      setSyncStatus('error', 'Gagal Sinkron');
+      if (!silent) {
+        showToast('Tersimpan lokal, tapi gagal sinkron ke Google Sheets.', 'error');
+      }
+      return false;
     }
   }
 
@@ -682,13 +804,12 @@
         </td>
         <td class="text-right">
           <div class="row-actions">
-            <button type="button" class="action-btn action-btn--print" data-action="print" data-id="${escapeHtml(r.id)}" title="Cetak Nota">
+            <button type="button" class="action-btn action-btn--icon-only action-btn--print" data-action="print" data-id="${escapeHtml(r.id)}" title="Cetak Nota" aria-label="Cetak Nota ${escapeHtml(r.notaCode)}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="6 9 6 2 18 2 18 9"/>
                 <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
                 <rect x="6" y="14" width="12" height="8"/>
               </svg>
-              <span>Cetak Nota</span>
             </button>
             <button type="button" class="action-btn action-btn--icon-only" data-action="edit" data-id="${escapeHtml(r.id)}" title="Edit data servis" aria-label="Edit ${escapeHtml(r.notaCode)}">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -859,7 +980,7 @@
         completedAt = null;
       }
 
-      state.records[idx] = {
+      const updatedRecord = {
         ...prev,
         customerName,
         whatsapp,
@@ -876,17 +997,20 @@
         updatedAt: nowIso
       };
 
+      state.records[idx] = updatedRecord;
+
       saveData();
       closeModal(dom.serviceModal);
       renderRecords();
       showToast(`Data servis ${prev.notaCode} berhasil diperbarui.`, 'success');
+      sheetsPost({ action: 'update', record: updatedRecord });
     } else {
       const notaCode = formatReceiptCode(state.nextSeq);
       state.nextSeq += 1;
 
       const completedAt = (status === 'Selesai' || status === 'Sudah Diambil') ? getTodayISO() : null;
 
-      state.records.unshift({
+      const newRecord = {
         id: generateUid(),
         notaCode,
         customerName,
@@ -904,12 +1028,15 @@
         createdAt: nowIso,
         updatedAt: nowIso,
         isSample: false
-      });
+      };
+
+      state.records.unshift(newRecord);
 
       saveData();
       closeModal(dom.serviceModal);
       renderRecords();
       showToast(`Servis baru ${notaCode} berhasil dicatat.`, 'success');
+      sheetsPost({ action: 'add', record: newRecord });
     }
   }
 
@@ -932,6 +1059,13 @@
     saveData();
     renderRecords();
     showToast(`Status ${record.notaCode} diubah ke "${newStatus}".`, 'info');
+    sheetsPost({
+      action: 'updateStatus',
+      id: record.id,
+      status: record.status,
+      completedAt: record.completedAt,
+      updatedAt: record.updatedAt
+    });
   }
 
   function handleDeleteRequest(recordId) {
@@ -947,6 +1081,7 @@
         saveData();
         renderRecords();
         showToast(`Data servis ${record.notaCode} telah dihapus.`, 'info');
+        sheetsPost({ action: 'delete', id: recordId });
       }
     });
   }
@@ -992,15 +1127,11 @@
 
     dom.receiptPrintable.innerHTML = `
       <div class="rcpt-center">
-        <p class="rcpt-brand">${escapeHtml(s.businessName || DEFAULT_SETTINGS.businessName)}</p>
+        <div class="rcpt-title-tag">NOTA TANDA TERIMA SERVIS</div>
         ${shopInfoLines.length ? `<p class="rcpt-shop-info">${escapeHtml(shopInfoLines.join('\n'))}</p>` : ''}
       </div>
 
       <hr class="rcpt-divider-solid">
-
-      <div class="rcpt-center rcpt-title-tag">NOTA TANDA TERIMA SERVIS</div>
-
-      <hr class="rcpt-divider">
 
       <div class="rcpt-row">
         <span class="rcpt-label">No. Nota</span>
@@ -1078,24 +1209,40 @@
     dom.settingBusinessPhone.value = state.settings.phone;
     dom.settingReceiptFooter.value = state.settings.receiptFooter;
     dom.settingPaperWidth.value = state.settings.paperWidth;
+    dom.settingGasUrl.value = state.settings.gasUrl || '';
     openModal(dom.settingsModal);
   }
 
   function handleSaveSettings(event) {
     event.preventDefault();
+    const prevGasUrl = (state.settings.gasUrl || '').trim();
+    const nextGasUrl = dom.settingGasUrl.value.trim();
+
+    if (nextGasUrl && !/^https:\/\/script\.google(usercontent)?\.com\//i.test(nextGasUrl)) {
+      showToast('URL Apps Script harus diawali https://script.google.com/...', 'error');
+      dom.settingGasUrl.focus();
+      return;
+    }
+
     const businessName = dom.settingBusinessName.value.trim() || DEFAULT_SETTINGS.businessName;
     state.settings = {
       businessName,
       address: dom.settingBusinessAddress.value.trim(),
       phone: dom.settingBusinessPhone.value.trim(),
       receiptFooter: dom.settingReceiptFooter.value.trim(),
-      paperWidth: dom.settingPaperWidth.value === '80mm' ? '80mm' : '58mm'
+      paperWidth: dom.settingPaperWidth.value === '80mm' ? '80mm' : '58mm',
+      gasUrl: nextGasUrl
     };
     state.activePaperWidth = state.settings.paperWidth;
     saveSettings();
     closeModal(dom.settingsModal);
     updateStatsAndCounts();
+    refreshIdleSyncBadge();
     showToast('Pengaturan usaha berhasil disimpan.', 'success');
+
+    if (nextGasUrl && nextGasUrl !== prevGasUrl) {
+      sheetsGetAll();
+    }
   }
 
   function clearSampleRecords() {
@@ -1115,6 +1262,7 @@
         renderRecords();
         closeModal(dom.settingsModal);
         showToast(`${sampleCount} contoh data berhasil dihapus.`, 'info');
+        sheetsPost({ action: 'replaceAll', records: state.records });
       }
     });
   }
@@ -1122,7 +1270,7 @@
   function wipeAllRecords() {
     openConfirmModal({
       title: 'Kosongkan Semua Data',
-      messageHtml: `Tindakan ini akan menghapus <strong>seluruh ${state.records.length} catatan servis</strong> dari browser ini. Pastikan Anda sudah melakukan <strong>Export JSON</strong> jika masih membutuhkan data tersebut.`,
+      messageHtml: `Tindakan ini akan menghapus <strong>seluruh ${state.records.length} catatan servis</strong> dari penyimpanan saat ini. Pastikan Anda sudah melakukan <strong>Export JSON</strong> jika masih membutuhkan data tersebut.`,
       confirmText: 'Kosongkan Semua',
       onConfirm: () => {
         state.records = [];
@@ -1131,6 +1279,7 @@
         renderRecords();
         closeModal(dom.settingsModal);
         showToast('Semua data servis telah dikosongkan.', 'info');
+        sheetsPost({ action: 'replaceAll', records: [] });
       }
     });
   }
@@ -1221,7 +1370,9 @@
       }
       saveData();
       renderRecords();
+      refreshIdleSyncBadge();
       showToast(`Berhasil memulihkan ${payload.records.length} data servis (mengganti semua data).`, 'success');
+      sheetsPost({ action: 'replaceAll', records: state.records });
     } else {
       /* Merge without overwriting existing IDs */
       const existingIds = new Set(state.records.map((r) => r.id));
@@ -1245,6 +1396,9 @@
       saveData();
       renderRecords();
       showToast(`Berhasil menggabungkan ${addedCount} data baru.`, 'success');
+      if (addedCount > 0) {
+        sheetsPost({ action: 'syncAll', records: state.records });
+      }
     }
 
     state.pendingImportPayload = null;
@@ -1260,6 +1414,41 @@
     dom.btnImportJson.addEventListener('click', () => dom.importFileInput.click());
     dom.importFileInput.addEventListener('change', handleImportFileSelected);
     dom.btnOpenSettings.addEventListener('click', openSettingsModal);
+
+    dom.syncStatusBtn.addEventListener('click', () => {
+      if (isSheetsEnabled()) {
+        sheetsGetAll();
+      } else {
+        openSettingsModal();
+      }
+    });
+
+    dom.btnTestSync.addEventListener('click', async () => {
+      const candidateUrl = dom.settingGasUrl.value.trim();
+      if (!candidateUrl || !/^https:\/\/script\.google(usercontent)?\.com\//i.test(candidateUrl)) {
+        showToast('Masukkan URL Web App Apps Script yang valid terlebih dahulu.', 'error');
+        dom.settingGasUrl.focus();
+        return;
+      }
+      state.settings.gasUrl = candidateUrl;
+      saveSettings();
+      await sheetsGetAll();
+    });
+
+    dom.btnPushAllSheets.addEventListener('click', async () => {
+      const candidateUrl = dom.settingGasUrl.value.trim();
+      if (!candidateUrl || !/^https:\/\/script\.google(usercontent)?\.com\//i.test(candidateUrl)) {
+        showToast('Masukkan URL Web App Apps Script yang valid terlebih dahulu.', 'error');
+        dom.settingGasUrl.focus();
+        return;
+      }
+      state.settings.gasUrl = candidateUrl;
+      saveSettings();
+      const ok = await sheetsPost({ action: 'replaceAll', records: state.records });
+      if (ok) {
+        showToast(`${state.records.length} data lokal berhasil dikirim ke Google Sheets.`, 'success');
+      }
+    });
 
     dom.btnClearSample.addEventListener('click', clearSampleRecords);
     dom.btnSettingsClearSample.addEventListener('click', clearSampleRecords);
@@ -1385,6 +1574,10 @@
     loadFromStorage();
     bindEvents();
     renderRecords();
+    refreshIdleSyncBadge();
+    if (isSheetsEnabled()) {
+      sheetsGetAll({ silent: true });
+    }
   }
 
   init();
