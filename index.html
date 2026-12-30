@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Rayhan Service Tracker — Aplikasi pencatatan servis elektronik rumah tangga lokal dengan manajemen status, cetak nota thermal 58mm/80mm, dan backup JSON.">
+  <meta name="theme-color" content="#0f0c18">
   <title>Rayhan Service Tracker — Servis Elektronik Rumah Tangga</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151921'/%3E%3Cpath d='M18.7 9.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.4-2.4a5 5 0 0 1-6.6 6.6l-6.1 6.1a1.8 1.8 0 0 1-2.5-2.5l6.1-6.1a5 5 0 0 1 6.6-6.6z' fill='none' stroke='%232dd4bf' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23191426'/%3E%3Cpath d='M18.7 9.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.4-2.4a5 5 0 0 1-6.6 6.6l-6.1 6.1a1.8 1.8 0 0 1-2.5-2.5l6.1-6.1a5 5 0 0 1 6.6-6.6z' fill='none' stroke='%23a78bfa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -22,7 +23,13 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1 class="brand-title">Rayhan Service Tracker</h1>
+          <div class="brand-title-row">
+            <h1 class="brand-title">Rayhan Service Tracker</h1>
+            <button type="button" class="sync-pill sync-pill--local" id="sync-status-btn" title="Status penyimpanan &amp; klik untuk sinkronisasi">
+              <span class="sync-dot" aria-hidden="true"></span>
+              <span id="sync-status-text">Mode Lokal</span>
+            </button>
+          </div>
           <p class="brand-subtitle" id="header-business-subtitle">Rayhan Service Elektronik Rumah Tangga</p>
         </div>
       </div>
@@ -389,10 +396,46 @@
             </div>
           </div>
 
+          <div class="sync-settings-box">
+            <div class="sync-settings-header">
+              <strong>Sinkronisasi Google Sheets</strong>
+              <span>Opsional. Isi URL Web App dari <code>Code.gs</code> agar data sinkron antara PC &amp; HP.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="setting-gas-url">URL Web App Google Apps Script</label>
+              <input
+                type="url"
+                id="setting-gas-url"
+                placeholder="https://script.google.com/macros/s/.../exec"
+                autocomplete="off"
+                spellcheck="false"
+              >
+              <span class="field-hint">Kosongkan untuk tetap memakai penyimpanan lokal (localStorage).</span>
+            </div>
+
+            <div class="sync-settings-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-test-sync">Tarik Data dari Sheets</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-push-all-sheets">Kirim Semua Data Lokal ke Sheets</button>
+            </div>
+
+            <details class="sync-guide">
+              <summary>Panduan singkat pasang <code>Code.gs</code></summary>
+              <ol>
+                <li>Buat Google Sheet baru di Google Drive.</li>
+                <li>Klik menu <strong>Extensions → Apps Script</strong>.</li>
+                <li>Hapus kode bawaan, lalu tempel isi file <code>Code.gs</code> dan simpan.</li>
+                <li>Klik <strong>Deploy → New deployment</strong>, pilih jenis <strong>Web app</strong>.</li>
+                <li>Atur <em>Execute as</em>: <strong>Me</strong> dan <em>Who has access</em>: <strong>Anyone</strong>.</li>
+                <li>Klik <strong>Deploy</strong>, izinkan akses, lalu salin URL Web App (berakhiran <code>/exec</code>) ke kolom di atas.</li>
+              </ol>
+            </details>
+          </div>
+
           <div class="danger-zone">
             <div class="danger-zone-header">
-              <strong>Kelola Data Lokal</strong>
-              <span>Aksi ini memengaruhi penyimpanan browser saat ini.</span>
+              <strong>Kelola Data</strong>
+              <span>Aksi ini memengaruhi data tersimpan saat ini.</span>
             </div>
             <div class="danger-zone-actions">
               <button type="button" class="btn btn-secondary btn-sm" id="btn-settings-clear-sample">Hapus Contoh Data</button>

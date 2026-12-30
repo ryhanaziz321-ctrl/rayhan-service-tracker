@@ -3,44 +3,44 @@
    ========================================================= */
 
 :root {
-  /* Color Palette — Comfortable Dark Charcoal-Slate */
-  --bg-canvas: #0e1116;
-  --bg-surface: #151921;
-  --bg-surface-elevated: #1b212c;
-  --bg-surface-hover: #212836;
-  --bg-input: #0f131a;
+  /* Color Palette — Keqing Electro Purple Dark Mode */
+  --bg-canvas: #0f0c18;
+  --bg-surface: #191426;
+  --bg-surface-elevated: #211a33;
+  --bg-surface-hover: #2b2242;
+  --bg-input: #130f1e;
 
   /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-default: rgba(255, 255, 255, 0.11);
-  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(167, 139, 250, 0.14);
+  --border-default: #3b2f63;
+  --border-strong: #524285;
 
   /* Typography Colors */
-  --text-primary: #e6edf3;
-  --text-secondary: #9aa5b4;
-  --text-muted: #6e7a8a;
-  --text-inverse: #091315;
+  --text-primary: #f1ecff;
+  --text-secondary: #b4a9cf;
+  --text-muted: #8276a1;
+  --text-inverse: #120b24;
 
-  /* Primary Brand Accent — Calm Teal */
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-soft: rgba(45, 212, 191, 0.12);
-  --accent-ring: rgba(45, 212, 191, 0.35);
+  /* Primary Brand Accent — Keqing Electro Violet */
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-soft: rgba(167, 139, 250, 0.14);
+  --accent-ring: rgba(167, 139, 250, 0.38);
 
   /* Danger */
   --danger: #f87171;
   --danger-hover: #ef4444;
-  --danger-soft: rgba(248, 113, 113, 0.12);
+  --danger-soft: rgba(248, 113, 113, 0.14);
 
   /* Status Badge Colors */
-  --status-antre-fg: #60a5fa;
-  --status-antre-bg: rgba(96, 165, 250, 0.13);
-  --status-tunggu-fg: #fbbf24;
-  --status-tunggu-bg: rgba(251, 191, 36, 0.13);
-  --status-selesai-fg: #34d399;
-  --status-selesai-bg: rgba(52, 211, 153, 0.13);
-  --status-diambil-fg: #94a3b8;
-  --status-diambil-bg: rgba(148, 163, 184, 0.13);
+  --status-antre-fg: #93c5fd;
+  --status-antre-bg: rgba(96, 165, 250, 0.15);
+  --status-tunggu-fg: #fcd34d;
+  --status-tunggu-bg: rgba(251, 191, 36, 0.14);
+  --status-selesai-fg: #6ee7b7;
+  --status-selesai-bg: rgba(52, 211, 153, 0.14);
+  --status-diambil-fg: #b4a9cf;
+  --status-diambil-bg: rgba(180, 169, 207, 0.14);
 
   /* Typography */
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -142,6 +142,13 @@ textarea {
   min-width: 0;
 }
 
+.brand-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .brand-title {
   margin: 0;
   font-size: 1.35rem;
@@ -149,6 +156,73 @@ textarea {
   letter-spacing: -0.025em;
   line-height: 1.2;
   color: var(--text-primary);
+}
+
+.sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.sync-pill:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-muted);
+}
+
+.sync-pill--local .sync-dot {
+  background: var(--accent);
+}
+
+.sync-pill--syncing {
+  border-color: rgba(167, 139, 250, 0.45);
+  color: var(--accent-hover);
+}
+
+.sync-pill--syncing .sync-dot {
+  background: var(--accent);
+  animation: syncPulse 1s ease-in-out infinite;
+}
+
+.sync-pill--synced {
+  border-color: rgba(52, 211, 153, 0.32);
+  color: var(--status-selesai-fg);
+}
+
+.sync-pill--synced .sync-dot {
+  background: var(--status-selesai-fg);
+}
+
+.sync-pill--error {
+  border-color: rgba(248, 113, 113, 0.38);
+  color: var(--danger);
+}
+
+.sync-pill--error .sync-dot {
+  background: var(--danger);
+}
+
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
 }
 
 .brand-subtitle {
@@ -287,7 +361,7 @@ textarea {
 
 .stat-card:hover {
   border-color: var(--border-default);
-  background: #171c25;
+  background: #1e182e;
 }
 
 .stat-header {
@@ -350,8 +424,8 @@ textarea {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 16px;
-  background: rgba(45, 212, 191, 0.06);
-  border: 1px solid rgba(45, 212, 191, 0.16);
+  background: rgba(167, 139, 250, 0.06);
+  border: 1px solid rgba(167, 139, 250, 0.16);
   border-radius: var(--radius-md);
   font-size: 0.85rem;
   color: var(--text-secondary);
@@ -466,7 +540,7 @@ textarea {
 
 .filter-pill.is-active {
   background: var(--accent-soft);
-  border-color: rgba(45, 212, 191, 0.32);
+  border-color: rgba(167, 139, 250, 0.32);
   color: var(--accent);
   font-weight: 600;
 }
@@ -484,7 +558,7 @@ textarea {
 }
 
 .filter-pill.is-active .pill-count {
-  background: rgba(45, 212, 191, 0.18);
+  background: rgba(167, 139, 250, 0.18);
 }
 
 /* Desktop Table */
@@ -712,13 +786,13 @@ textarea {
 
 .action-btn--print {
   color: var(--accent);
-  border-color: rgba(45, 212, 191, 0.22);
-  background: rgba(45, 212, 191, 0.08);
+  border-color: rgba(167, 139, 250, 0.22);
+  background: rgba(167, 139, 250, 0.08);
 }
 
 .action-btn--print:hover {
-  background: rgba(45, 212, 191, 0.16);
-  border-color: rgba(45, 212, 191, 0.4);
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(167, 139, 250, 0.4);
   color: var(--accent-hover);
 }
 
@@ -1056,6 +1130,73 @@ textarea {
   border: 1px solid rgba(248, 113, 113, 0.3);
   color: #fecaca;
   font-size: 0.84rem;
+}
+
+/* Google Sheets Sync Settings */
+.sync-settings-box {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: rgba(167, 139, 250, 0.05);
+  border: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sync-settings-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.85rem;
+}
+
+.sync-settings-header span {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+}
+
+.sync-settings-header code,
+.sync-guide code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--accent-hover);
+  background: rgba(167, 139, 250, 0.14);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.sync-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-guide {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+
+.sync-guide summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  user-select: none;
+}
+
+.sync-guide summary:hover {
+  color: var(--accent-hover);
+}
+
+.sync-guide ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.45;
 }
 
 /* Danger Zone inside Settings */
