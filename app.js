@@ -6,6 +6,8 @@
      ========================================================= */
   const STORAGE_KEY_DATA = 'rayhan_service_tracker_data_v1';
   const STORAGE_KEY_SETTINGS = 'rayhan_service_tracker_settings_v1';
+  const SESSION_KEY_OWNER_PASS = 'rayhan_owner_key_v1';
+  const LOCAL_DEFAULT_PASS = 'rayhan123';
 
   const STATUS_OPTIONS = [
     'Antre / Dicek',
@@ -47,7 +49,9 @@
     activePaperWidth: '58mm',
     pendingConfirmAction: null,
     pendingImportPayload: null,
-    isSyncing: false
+    isSyncing: false,
+    isOwnerMode: false,
+    ownerKey: ''
   };
 
   /* =========================================================
@@ -57,6 +61,9 @@
     headerBusinessSubtitle: document.getElementById('header-business-subtitle'),
     syncStatusBtn: document.getElementById('sync-status-btn'),
     syncStatusText: document.getElementById('sync-status-text'),
+    btnOwnerLock: document.getElementById('btn-owner-lock'),
+    iconLockClosed: document.getElementById('icon-lock-closed'),
+    iconLockOpen: document.getElementById('icon-lock-open'),
     statActiveCount: document.getElementById('stat-active-count'),
     statActiveMeta: document.getElementById('stat-active-meta'),
     statWaitingCount: document.getElementById('stat-waiting-count'),
@@ -65,15 +72,18 @@
     sampleBanner: document.getElementById('sample-banner'),
     btnClearSample: document.getElementById('btn-clear-sample'),
 
+    publicModeNotice: document.getElementById('public-mode-notice'),
     searchInput: document.getElementById('search-input'),
     filterPills: document.getElementById('status-filter-pills'),
     tableWrapper: document.getElementById('table-wrapper'),
+    serviceTableHead: document.getElementById('service-table-head'),
     tableBody: document.getElementById('service-table-body'),
     cardsContainer: document.getElementById('service-cards-container'),
     emptyState: document.getElementById('empty-state'),
     emptyTitle: document.getElementById('empty-title'),
     emptyDesc: document.getElementById('empty-desc'),
     btnEmptyAction: document.getElementById('btn-empty-action'),
+    footerNoteText: document.getElementById('footer-note-text'),
     footerRecordCount: document.getElementById('footer-record-count'),
 
     btnAddService: document.getElementById('btn-add-service'),
@@ -134,6 +144,14 @@
     importSummary: document.getElementById('import-modal-summary'),
     btnImportMerge: document.getElementById('btn-import-merge'),
     btnImportReplace: document.getElementById('btn-import-replace'),
+
+    /* Owner Login modal */
+    ownerLoginModal: document.getElementById('owner-login-modal'),
+    ownerLoginForm: document.getElementById('owner-login-form'),
+    ownerPasswordInput: document.getElementById('owner-password-input'),
+    ownerLoginHint: document.getElementById('owner-login-hint'),
+    ownerLoginError: document.getElementById('owner-login-error'),
+    btnOwnerLoginSubmit: document.getElementById('btn-owner-login-submit'),
 
     toastContainer: document.getElementById('toast-container')
   };
@@ -494,18 +512,20 @@
     }
   }
 
-  async function sheetsGetAll({ silent = false } = {}) {
+  async function sheetsGetAll({ silent = false, keyOverride = null } = {}) {
     if (!isSheetsEnabled()) {
       setSyncStatus('local', 'Mode Lokal');
       return false;
     }
 
     const url = state.settings.gasUrl.trim();
+    const activeKey = keyOverride !== null ? keyOverride : (state.isOwnerMode ? state.ownerKey : '');
     setSyncStatus('syncing', 'Menyinkronkan...');
 
     try {
       const sep = url.includes('?') ? '&' : '?';
-      const res = await fetch(`${url}${sep}t=${Date.now()}`, {
+      const keyParam = activeKey ? `&key=${encodeURIComponent(activeKey)}` : '';
+      const res = await fetch(`${url}${sep}t=${Date.now()}${keyParam}`, {
         method: 'GET',
         cache: 'no-store'
       });
@@ -522,11 +542,23 @@
       const records = Array.isArray(data.records)
         ? data.records.map(normalizeRecord).filter(Boolean)
         : [];
-      const maxSeq = records.reduce((max, r) => Math.max(max, extractSeqFromCode(r.notaCode)), 0);
 
-      state.records = records;
-      state.nextSeq = Math.max(Number(data.nextSeq) || 1, maxSeq + 1);
-      saveData();
+      if (data.isAdmin) {
+        const maxSeq = records.reduce((max, r) => Math.max(max, extractSeqFromCode(r.notaCode)), 0);
+        state.records = records;
+        state.nextSeq = Math.max(Number(data.nextSeq) || 1, maxSeq + 1);
+        saveData();
+      } else {
+        /* Mode Pengunjung: jangan timpa data lokal penuh jika server hanya mengirim data publik */
+        if (state.isOwnerMode) {
+          state.isOwnerMode = false;
+          state.ownerKey = '';
+          sessionStorage.removeItem(SESSION_KEY_OWNER_PASS);
+          applyAuthModeUI();
+        }
+        state.records = records;
+      }
+
       renderRecords();
       setSyncStatus('synced', 'Tersinkron');
 
@@ -546,6 +578,7 @@
 
   async function sheetsPost(payload, { silent = false } = {}) {
     if (!isSheetsEnabled()) return false;
+    if (!state.isOwnerMode || !state.ownerKey) return false;
 
     const url = state.settings.gasUrl.trim();
     setSyncStatus('syncing', 'Menyinkronkan...');
@@ -555,7 +588,10 @@
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          ...payload,
+          key: state.ownerKey
+        })
       });
 
       if (!res.ok) {
@@ -564,6 +600,11 @@
 
       const data = await res.json();
       if (!data || data.ok === false) {
+        if (data && data.unauthorized) {
+          lockOwnerMode({ skipToast: true, skipFetch: true });
+          showToast('Sesi Mode Pemilik tidak valid atau password berubah.', 'error');
+          return false;
+        }
         throw new Error((data && data.error) || 'Gagal menyimpan ke Google Sheets');
       }
 
@@ -627,6 +668,19 @@
     const query = state.searchQuery.trim().toLowerCase();
     return state.records
       .filter((item) => {
+        if (!state.isOwnerMode) {
+          if (item.status !== 'Selesai' && item.status !== 'Sudah Diambil') {
+            return false;
+          }
+          if (!query) return true;
+          return (
+            getDeviceDisplay(item).toLowerCase().includes(query) ||
+            item.deviceType.toLowerCase().includes(query) ||
+            item.brandModel.toLowerCase().includes(query) ||
+            item.issue.toLowerCase().includes(query)
+          );
+        }
+
         if (state.statusFilter !== 'ALL' && item.status !== state.statusFilter) {
           return false;
         }
@@ -648,6 +702,41 @@
         }
         return extractSeqFromCode(b.notaCode) - extractSeqFromCode(a.notaCode);
       });
+  }
+
+  function applyAuthModeUI() {
+    document.querySelectorAll('[data-owner-only]').forEach((el) => {
+      el.hidden = !state.isOwnerMode;
+    });
+
+    if (dom.publicModeNotice) {
+      dom.publicModeNotice.hidden = state.isOwnerMode;
+    }
+
+    if (dom.btnOwnerLock) {
+      dom.btnOwnerLock.classList.toggle('btn-lock-unlocked', state.isOwnerMode);
+      dom.btnOwnerLock.title = state.isOwnerMode
+        ? 'Kunci Kembali / Keluar Mode Pemilik'
+        : 'Masuk Mode Pemilik';
+      dom.btnOwnerLock.setAttribute('aria-label', dom.btnOwnerLock.title);
+    }
+
+    if (dom.iconLockClosed && dom.iconLockOpen) {
+      dom.iconLockClosed.hidden = state.isOwnerMode;
+      dom.iconLockOpen.hidden = !state.isOwnerMode;
+    }
+
+    if (dom.searchInput) {
+      dom.searchInput.placeholder = state.isOwnerMode
+        ? 'Cari nama pelanggan, jenis barang, merek, atau no. nota...'
+        : 'Cari nama barang, merek, atau jenis kerusakan...';
+    }
+
+    if (dom.footerNoteText) {
+      dom.footerNoteText.innerHTML = state.isOwnerMode
+        ? 'Mode Pemilik aktif. Lakukan <strong>Export JSON</strong> secara berkala untuk cadangan.'
+        : 'Daftar status servis selesai — Rayhan Service Elektronik Rumah Tangga.';
+    }
   }
 
   function updateStatsAndCounts() {
@@ -703,16 +792,29 @@
     dom.headerBusinessSubtitle.textContent = state.settings.businessName;
 
     /* Footer count */
-    dom.footerRecordCount.textContent = `${state.records.length} catatan servis`;
+    const visibleCount = state.isOwnerMode
+      ? state.records.length
+      : state.records.filter((r) => r.status === 'Selesai' || r.status === 'Sudah Diambil').length;
+    dom.footerRecordCount.textContent = `${visibleCount} catatan servis`;
 
-    /* Sample banner & button state */
-    dom.sampleBanner.hidden = !hasSample;
+    /* Sample banner & button state (Owner Mode only) */
+    dom.sampleBanner.hidden = !(state.isOwnerMode && hasSample);
     dom.btnSettingsClearSample.hidden = !hasSample;
   }
 
   /* =========================================================
      Rendering Service Table & Mobile Cards
      ========================================================= */
+  function buildStatusBadgeHtml(record) {
+    const cls = getStatusClass(record.status);
+    return `
+      <span class="status-badge ${cls.pill}">
+        <span class="status-badge-dot ${cls.dot}" aria-hidden="true"></span>
+        <span>${escapeHtml(record.status)}</span>
+      </span>
+    `;
+  }
+
   function buildStatusSelectHtml(record) {
     const cls = getStatusClass(record.status);
     const options = STATUS_OPTIONS.map((opt) => (
@@ -748,6 +850,7 @@
   }
 
   function renderRecords() {
+    applyAuthModeUI();
     updateStatsAndCounts();
 
     const filtered = getFilteredRecords();
@@ -757,12 +860,24 @@
       dom.cardsContainer.hidden = true;
       dom.emptyState.hidden = false;
 
-      if (state.records.length === 0) {
+      if (!state.isOwnerMode) {
+        dom.emptyTitle.textContent = state.searchQuery.trim()
+          ? 'Tidak ada hasil yang cocok'
+          : 'Belum ada servis yang selesai';
+        dom.emptyDesc.textContent = state.searchQuery.trim()
+          ? 'Coba ubah kata kunci pencarian nama barang atau kerusakan.'
+          : 'Perangkat yang sudah selesai diperbaiki akan tampil di halaman ini.';
+        dom.btnEmptyAction.hidden = !state.searchQuery.trim();
+        dom.btnEmptyAction.textContent = 'Reset Pencarian';
+        dom.btnEmptyAction.dataset.mode = 'reset';
+      } else if (state.records.length === 0) {
+        dom.btnEmptyAction.hidden = false;
         dom.emptyTitle.textContent = 'Belum ada data servis';
         dom.emptyDesc.textContent = 'Tambahkan servis baru untuk mulai mencatat perbaikan pelanggan Anda.';
         dom.btnEmptyAction.textContent = 'Tambah Servis Baru';
         dom.btnEmptyAction.dataset.mode = 'add';
       } else {
+        dom.btnEmptyAction.hidden = false;
         dom.emptyTitle.textContent = 'Tidak ada hasil yang cocok';
         dom.emptyDesc.textContent = 'Coba ubah kata kunci pencarian atau pilih filter status "Semua".';
         dom.btnEmptyAction.textContent = 'Reset Pencarian & Filter';
@@ -774,6 +889,60 @@
     dom.emptyState.hidden = true;
     dom.tableWrapper.hidden = false;
     dom.cardsContainer.hidden = false;
+
+    if (!state.isOwnerMode) {
+      /* Mode Pengunjung (Publik): hanya 3 kolom aman */
+      dom.serviceTableHead.innerHTML = `
+        <tr>
+          <th>Perangkat / Merek</th>
+          <th>Kerusakan</th>
+          <th>Status</th>
+        </tr>
+      `;
+
+      dom.tableBody.innerHTML = filtered.map((r) => `
+        <tr>
+          <td>
+            <div class="cell-primary">${escapeHtml(getDeviceDisplay(r))}</div>
+            <div class="cell-secondary">${escapeHtml(r.brandModel)}</div>
+          </td>
+          <td>
+            <div class="cell-issue">${escapeHtml(r.issue)}</div>
+          </td>
+          <td>
+            ${buildStatusBadgeHtml(r)}
+          </td>
+        </tr>
+      `).join('');
+
+      dom.cardsContainer.innerHTML = filtered.map((r) => `
+        <article class="service-card">
+          <div class="service-card-top">
+            <div>
+              <div class="cell-primary">${escapeHtml(getDeviceDisplay(r))}</div>
+              <div class="cell-secondary">${escapeHtml(r.brandModel)}</div>
+            </div>
+            ${buildStatusBadgeHtml(r)}
+          </div>
+          <div class="service-card-issue">${escapeHtml(r.issue)}</div>
+        </article>
+      `).join('');
+      return;
+    }
+
+    /* Mode Pemilik (Lengkap): 8 kolom */
+    dom.serviceTableHead.innerHTML = `
+      <tr>
+        <th>No. Nota</th>
+        <th>Pelanggan</th>
+        <th>Perangkat</th>
+        <th>Kerusakan &amp; Catatan</th>
+        <th>Tgl Masuk</th>
+        <th class="text-right">Biaya</th>
+        <th>Status</th>
+        <th class="text-right">Aksi</th>
+      </tr>
+    `;
 
     /* Desktop Table Rows */
     dom.tableBody.innerHTML = filtered.map((r) => `
@@ -1406,9 +1575,141 @@
   }
 
   /* =========================================================
+     Owner Mode Authentication (Lock / Unlock)
+     ========================================================= */
+  function openOwnerLoginModal() {
+    dom.ownerLoginForm.reset();
+    dom.ownerLoginError.hidden = true;
+    dom.btnOwnerLoginSubmit.disabled = false;
+    dom.btnOwnerLoginSubmit.textContent = 'Buka Mode Pemilik';
+    if (dom.ownerLoginHint) {
+      dom.ownerLoginHint.innerHTML = isSheetsEnabled()
+        ? 'Masukkan password sesuai <code>ADMIN_PASSWORD</code> di <code>Code.gs</code>.'
+        : 'Mode Lokal aktif (belum terhubung Google Sheets). Password bawaan: <code>rayhan123</code>.';
+    }
+    openModal(dom.ownerLoginModal);
+    setTimeout(() => dom.ownerPasswordInput.focus(), 60);
+  }
+
+  function lockOwnerMode({ skipToast = false, skipFetch = false } = {}) {
+    state.isOwnerMode = false;
+    state.ownerKey = '';
+    state.statusFilter = 'ALL';
+    state.searchQuery = '';
+    if (dom.searchInput) dom.searchInput.value = '';
+    dom.filterPills.querySelectorAll('.filter-pill').forEach((pill) => {
+      const active = pill.getAttribute('data-status') === 'ALL';
+      pill.classList.toggle('is-active', active);
+      pill.setAttribute('aria-selected', String(active));
+    });
+    sessionStorage.removeItem(SESSION_KEY_OWNER_PASS);
+
+    /* Tutup modal khusus pemilik jika sedang terbuka */
+    [dom.serviceModal, dom.settingsModal, dom.receiptModal, dom.importModal, dom.confirmModal].forEach((m) => {
+      if (m && !m.hidden) closeModal(m);
+    });
+
+    renderRecords();
+    if (!skipToast) {
+      showToast('Kembali ke Mode Pengunjung (terkunci).', 'info');
+    }
+    if (!skipFetch && isSheetsEnabled()) {
+      sheetsGetAll({ silent: true });
+    }
+  }
+
+  async function handleOwnerLoginSubmit(event) {
+    event.preventDefault();
+    const password = dom.ownerPasswordInput.value.trim();
+    if (!password) {
+      dom.ownerLoginError.textContent = 'Harap masukkan PIN / Password pemilik.';
+      dom.ownerLoginError.hidden = false;
+      dom.ownerPasswordInput.focus();
+      return;
+    }
+
+    dom.ownerLoginError.hidden = true;
+
+    if (!isSheetsEnabled()) {
+      if (password !== LOCAL_DEFAULT_PASS) {
+        dom.ownerLoginError.textContent = 'Password salah (Mode Lokal default: rayhan123).';
+        dom.ownerLoginError.hidden = false;
+        dom.ownerPasswordInput.select();
+        return;
+      }
+
+      state.isOwnerMode = true;
+      state.ownerKey = password;
+      sessionStorage.setItem(SESSION_KEY_OWNER_PASS, password);
+      closeModal(dom.ownerLoginModal);
+      renderRecords();
+      showToast('Mode Pemilik berhasil dibuka.', 'success');
+      return;
+    }
+
+    /* Validasi langsung ke Code.gs */
+    const url = state.settings.gasUrl.trim();
+    const sep = url.includes('?') ? '&' : '?';
+    dom.btnOwnerLoginSubmit.disabled = true;
+    dom.btnOwnerLoginSubmit.textContent = 'Memeriksa...';
+
+    try {
+      const res = await fetch(`${url}${sep}verify=1&key=${encodeURIComponent(password)}&t=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      if (!data || !data.ok || !data.isAdmin) {
+        dom.ownerLoginError.textContent = (data && data.error) || 'Password / PIN pemilik salah.';
+        dom.ownerLoginError.hidden = false;
+        dom.ownerPasswordInput.select();
+        return;
+      }
+
+      const records = Array.isArray(data.records)
+        ? data.records.map(normalizeRecord).filter(Boolean)
+        : [];
+      const maxSeq = records.reduce((max, r) => Math.max(max, extractSeqFromCode(r.notaCode)), 0);
+
+      state.isOwnerMode = true;
+      state.ownerKey = password;
+      state.records = records;
+      state.nextSeq = Math.max(Number(data.nextSeq) || 1, maxSeq + 1);
+      sessionStorage.setItem(SESSION_KEY_OWNER_PASS, password);
+      saveData();
+
+      closeModal(dom.ownerLoginModal);
+      renderRecords();
+      setSyncStatus('synced', 'Tersinkron');
+      showToast('Mode Pemilik berhasil dibuka.', 'success');
+    } catch (err) {
+      console.error('Owner login error:', err);
+      dom.ownerLoginError.textContent = 'Gagal terhubung ke Google Sheets. Periksa koneksi atau URL Web App.';
+      dom.ownerLoginError.hidden = false;
+    } finally {
+      dom.btnOwnerLoginSubmit.disabled = false;
+      dom.btnOwnerLoginSubmit.textContent = 'Buka Mode Pemilik';
+    }
+  }
+
+  /* =========================================================
      Event Wiring
      ========================================================= */
   function bindEvents() {
+    dom.btnOwnerLock.addEventListener('click', () => {
+      if (state.isOwnerMode) {
+        lockOwnerMode();
+      } else {
+        openOwnerLoginModal();
+      }
+    });
+    dom.ownerLoginForm.addEventListener('submit', handleOwnerLoginSubmit);
+
     dom.btnAddService.addEventListener('click', openAddServiceModal);
     dom.btnExportJson.addEventListener('click', handleExportJson);
     dom.btnImportJson.addEventListener('click', () => dom.importFileInput.click());
@@ -1416,6 +1717,7 @@
     dom.btnOpenSettings.addEventListener('click', openSettingsModal);
 
     dom.syncStatusBtn.addEventListener('click', () => {
+      if (!state.isOwnerMode) return;
       if (isSheetsEnabled()) {
         sheetsGetAll();
       } else {
@@ -1485,13 +1787,14 @@
           pill.setAttribute('aria-selected', String(active));
         });
         renderRecords();
-      } else {
+      } else if (state.isOwnerMode) {
         openAddServiceModal();
       }
     });
 
     /* Delegated Table & Card Actions */
     const handleListClick = (e) => {
+      if (!state.isOwnerMode) return;
       const actionBtn = e.target.closest('[data-action]');
       if (!actionBtn || actionBtn.tagName === 'SELECT') return;
       const action = actionBtn.getAttribute('data-action');
@@ -1502,6 +1805,7 @@
     };
 
     const handleListChange = (e) => {
+      if (!state.isOwnerMode) return;
       const select = e.target.closest('select[data-action="change-status"]');
       if (!select) return;
       handleQuickStatusChange(select.getAttribute('data-id'), select.value);
@@ -1572,9 +1876,22 @@
      ========================================================= */
   function init() {
     loadFromStorage();
+
+    const savedSessionKey = sessionStorage.getItem(SESSION_KEY_OWNER_PASS) || '';
+    if (savedSessionKey) {
+      if (!isSheetsEnabled() && savedSessionKey === LOCAL_DEFAULT_PASS) {
+        state.isOwnerMode = true;
+        state.ownerKey = savedSessionKey;
+      } else if (isSheetsEnabled()) {
+        state.isOwnerMode = true;
+        state.ownerKey = savedSessionKey;
+      }
+    }
+
     bindEvents();
     renderRecords();
     refreshIdleSyncBadge();
+
     if (isSheetsEnabled()) {
       sheetsGetAll({ silent: true });
     }

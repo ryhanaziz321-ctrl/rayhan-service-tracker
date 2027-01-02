@@ -25,7 +25,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1 class="brand-title">Rayhan Service Tracker</h1>
-            <button type="button" class="sync-pill sync-pill--local" id="sync-status-btn" title="Status penyimpanan &amp; klik untuk sinkronisasi">
+            <button type="button" class="sync-pill sync-pill--local" id="sync-status-btn" data-owner-only hidden title="Status penyimpanan &amp; klik untuk sinkronisasi">
               <span class="sync-dot" aria-hidden="true"></span>
               <span id="sync-status-text">Mode Lokal</span>
             </button>
@@ -35,7 +35,7 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" class="btn btn-secondary" id="btn-export-json" title="Backup data ke file JSON">
+        <button type="button" class="btn btn-secondary" id="btn-export-json" data-owner-only hidden title="Backup data ke file JSON">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="7 10 12 15 17 10"/>
@@ -44,7 +44,7 @@
           <span>Export JSON</span>
         </button>
 
-        <button type="button" class="btn btn-secondary" id="btn-import-json" title="Pulihkan data dari file JSON">
+        <button type="button" class="btn btn-secondary" id="btn-import-json" data-owner-only hidden title="Pulihkan data dari file JSON">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="17 8 12 3 7 8"/>
@@ -54,26 +54,37 @@
         </button>
         <input type="file" id="import-file-input" accept=".json,application/json" hidden>
 
-        <button type="button" class="btn btn-icon btn-secondary" id="btn-open-settings" title="Pengaturan Usaha" aria-label="Pengaturan Usaha">
+        <button type="button" class="btn btn-icon btn-secondary" id="btn-open-settings" data-owner-only hidden title="Pengaturan Usaha" aria-label="Pengaturan Usaha">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
         </button>
 
-        <button type="button" class="btn btn-primary" id="btn-add-service">
+        <button type="button" class="btn btn-primary" id="btn-add-service" data-owner-only hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
           <span>Servis Baru</span>
         </button>
+
+        <button type="button" class="btn btn-icon btn-secondary" id="btn-owner-lock" title="Masuk Mode Pemilik" aria-label="Masuk Mode Pemilik">
+          <svg id="icon-lock-closed" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <svg id="icon-lock-open" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 9.9-1"/>
+          </svg>
+        </button>
       </div>
     </header>
 
     <main class="app-main">
-      <!-- Summary Statistics -->
-      <section class="stats-grid" aria-label="Ringkasan Statistik Servis">
+      <!-- Summary Statistics (Owner Mode only) -->
+      <section class="stats-grid" id="stats-grid" data-owner-only hidden aria-label="Ringkasan Statistik Servis">
         <article class="stat-card" id="stat-card-active">
           <div class="stat-header">
             <span class="stat-label">Total Servis Aktif</span>
@@ -117,7 +128,7 @@
         </article>
       </section>
 
-      <!-- Sample data subtle notice -->
+      <!-- Sample data subtle notice (Owner Mode only) -->
       <div class="sample-banner" id="sample-banner" hidden>
         <div class="sample-banner-text">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -133,6 +144,10 @@
       <!-- Service Records Workspace -->
       <section class="panel" aria-label="Daftar Servis">
         <div class="toolbar">
+          <div class="public-notice" id="public-mode-notice">
+            <span>Menampilkan daftar servis yang berstatus <strong>Selesai</strong> dan <strong>Sudah Diambil</strong>.</span>
+          </div>
+
           <div class="search-box">
             <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="8"/>
@@ -141,12 +156,12 @@
             <input
               type="search"
               id="search-input"
-              placeholder="Cari nama pelanggan, jenis barang, merek, atau no. nota..."
+              placeholder="Cari nama barang, merek, atau jenis kerusakan..."
               autocomplete="off"
             >
           </div>
 
-          <div class="filter-controls">
+          <div class="filter-controls" id="filter-controls" data-owner-only hidden>
             <div class="filter-pills" id="status-filter-pills" role="tablist" aria-label="Filter status servis">
               <button type="button" class="filter-pill is-active" data-status="ALL" role="tab" aria-selected="true">
                 Semua <span class="pill-count" data-count-for="ALL">0</span>
@@ -170,16 +185,11 @@
         <!-- Desktop Table View -->
         <div class="table-wrapper" id="table-wrapper">
           <table class="service-table">
-            <thead>
+            <thead id="service-table-head">
               <tr>
-                <th>No. Nota</th>
-                <th>Pelanggan</th>
-                <th>Perangkat</th>
-                <th>Kerusakan &amp; Catatan</th>
-                <th>Tgl Masuk</th>
-                <th class="text-right">Biaya</th>
+                <th>Perangkat / Merek</th>
+                <th>Kerusakan</th>
                 <th>Status</th>
-                <th class="text-right">Aksi</th>
               </tr>
             </thead>
             <tbody id="service-table-body"></tbody>
@@ -206,7 +216,7 @@
     </main>
 
     <footer class="app-footer">
-      <span>Data tersimpan otomatis di browser ini (localStorage). Lakukan <strong>Export JSON</strong> secara berkala untuk cadangan.</span>
+      <span id="footer-note-text">Daftar status servis selesai — Rayhan Service Elektronik Rumah Tangga.</span>
       <span id="footer-record-count">0 catatan</span>
     </footer>
   </div>
@@ -489,6 +499,42 @@
         <button type="button" class="btn btn-secondary" id="btn-import-merge">Gabungkan</button>
         <button type="button" class="btn btn-primary" id="btn-import-replace">Ganti Semua</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Owner Login (PIN / Password) -->
+  <div class="modal-backdrop" id="owner-login-modal" role="dialog" aria-modal="true" aria-labelledby="owner-login-title" hidden>
+    <div class="modal modal--sm">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="owner-login-title">Masuk Mode Pemilik</h2>
+          <p class="modal-subtitle">Masukkan PIN / Password pemilik untuk mengelola semua data servis</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="owner-login-modal" aria-label="Tutup">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <form id="owner-login-form" novalidate>
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="owner-password-input">PIN / Password Pemilik <span class="req">*</span></label>
+            <input
+              type="password"
+              id="owner-password-input"
+              placeholder="Masukkan password..."
+              autocomplete="current-password"
+              required
+            >
+            <span class="field-hint" id="owner-login-hint">Sesuai dengan <code>ADMIN_PASSWORD</code> di <code>Code.gs</code>.</span>
+          </div>
+          <p class="form-error" id="owner-login-error" role="alert" hidden></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="owner-login-modal">Batal</button>
+          <button type="submit" class="btn btn-primary" id="btn-owner-login-submit">Buka Mode Pemilik</button>
+        </div>
+      </form>
     </div>
   </div>
 
