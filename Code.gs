@@ -1,16 +1,19 @@
 /**
  * Rayhan Service Tracker — Google Apps Script Web App API
  *
+ * PENTING: Ubah ADMIN_PASSWORD di bawah ini sebelum melakukan Deploy!
+ *
  * Cara deploy:
  * 1. Buat Google Sheet baru di Google Drive.
  * 2. Buka menu Extensions → Apps Script.
- * 3. Hapus kode bawaan, tempel seluruh isi file Code.gs ini, lalu simpan (Ctrl+S).
+ * 3. Hapus kode bawaan, tempel seluruh isi file Code.gs ini, ubah ADMIN_PASSWORD, lalu simpan (Ctrl+S).
  * 4. Klik Deploy → New deployment → pilih jenis "Web app".
  * 5. Execute as: "Me" | Who has access: "Anyone".
  * 6. Klik Deploy, izinkan akses akun Google Anda.
  * 7. Salin URL Web App (berakhiran /exec) ke menu "Pengaturan Usaha" di Rayhan Service Tracker.
  */
 
+const ADMIN_PASSWORD = 'rayhan123';
 const SHEET_NAME = 'Servis';
 
 const HEADERS = [
@@ -83,7 +86,7 @@ function extractSeq_(notaCode) {
 }
 
 /**
- * Ubah satu baris sheet menjadi objek record.
+ * Ubah satu baris sheet menjadi objek record lengkap (khusus Mode Pemilik).
  */
 function rowToRecord_(row) {
   const obj = {};
@@ -107,9 +110,21 @@ function rowToRecord_(row) {
 }
 
 /**
+ * Ubah record lengkap menjadi versi publik aman untuk Mode Pengunjung.
+ * Membuang field sensitif: id, notaCode, customerName, whatsapp, biaya, techNote, tanggal.
+ */
+function toPublicRecord_(record) {
+  return {
+    deviceType: record.deviceType || 'Lainnya',
+    customDevice: record.customDevice || '',
+    brandModel: record.brandModel || '',
+    issue: record.issue || '',
+    status: record.status || 'Selesai'
+  };
+}
+
+/**
  * Ubah objek record menjadi array baris sesuai urutan HEADERS.
- * Prefix apostrof pada WA/tanggal tidak dipakai karena kolom sudah diformat "@",
- * namun nilai tetap dikonversi ke string/number yang aman.
  */
 function recordToRow_(record) {
   return HEADERS.map((key) => {
@@ -178,17 +193,48 @@ function findRowById_(sheet, id) {
 }
 
 /**
- * Handler GET — Mengambil seluruh data servis.
+ * Handler GET:
+ * - Jika parameter `key` cocok dengan ADMIN_PASSWORD -> kembalikan semua data lengkap.
+ * - Jika tidak ada `key` atau `key` salah -> hanya kembalikan data Selesai / Sudah Diambil
+ *   tanpa field sensitif (namaPelanggan, noWa, biaya, noNota, catatan teknisi).
  */
 function doGet(e) {
   try {
+    const key = (e && e.parameter && e.parameter.key) ? String(e.parameter.key) : '';
+    const verifyOnly = (e && e.parameter && e.parameter.verify === '1');
+    const isAdmin = key !== '' && key === ADMIN_PASSWORD;
+
+    if (verifyOnly && !isAdmin) {
+      return jsonResponse_({
+        ok: false,
+        isAdmin: false,
+        error: 'Password / PIN pemilik salah.'
+      });
+    }
+
     const sheet = getOrCreateSheet_();
     const data = readAllRecords_(sheet);
+
+    if (isAdmin) {
+      return jsonResponse_({
+        ok: true,
+        isAdmin: true,
+        action: 'getAll',
+        records: data.records,
+        nextSeq: data.nextSeq,
+        serverTime: new Date().toISOString()
+      });
+    }
+
+    const publicRecords = data.records
+      .filter((r) => r.status === 'Selesai' || r.status === 'Sudah Diambil')
+      .map(toPublicRecord_);
+
     return jsonResponse_({
       ok: true,
-      action: 'getAll',
-      records: data.records,
-      nextSeq: data.nextSeq,
+      isAdmin: false,
+      action: 'getPublic',
+      records: publicRecords,
       serverTime: new Date().toISOString()
     });
   } catch (err) {
@@ -200,8 +246,8 @@ function doGet(e) {
 }
 
 /**
- * Handler POST — Tambah, edit, ubah status, hapus, atau sinkron massal.
- * Mendukung Content-Type: text/plain maupun application/json.
+ * Handler POST — Wajib memvalidasi `key === ADMIN_PASSWORD` sebelum mengizinkan
+ * tambah, edit, ubah status, hapus, atau sinkronisasi massal.
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -210,6 +256,16 @@ function doPost(e) {
 
     const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const body = JSON.parse(rawBody);
+    const key = String(body.key || '');
+
+    if (key !== ADMIN_PASSWORD) {
+      return jsonResponse_({
+        ok: false,
+        unauthorized: true,
+        error: 'Unauthorized: Password / PIN pemilik tidak valid.'
+      });
+    }
+
     const action = String(body.action || '').trim();
     const sheet = getOrCreateSheet_();
 
@@ -301,7 +357,6 @@ function doPost(e) {
       }
       if (records.length > 0) {
         const rows = records.map(recordToRow_);
-        // Pastikan kolom WA dan tanggal tetap string murni
         const range = sheet.getRange(2, 1, rows.length, HEADERS.length);
         const textCols = ['whatsapp', 'dateIn', 'completedAt', 'notaCode', 'id'];
         textCols.forEach((colName) => {
